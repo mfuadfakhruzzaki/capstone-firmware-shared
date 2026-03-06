@@ -23,23 +23,7 @@ elseif(DEFINED ROLE_LMB)
     set(NODE_REQUIRES "common_hal" "common_net" "common_core")
     message(STATUS "Building LMB node")
     
-elseif(DEFINED ROLE_MAC_CHECK)
-    set(NODE_DIR "mac_check")
-    set(NODE_SRCS "main.c")
-    set(NODE_REQUIRES "")
-    message(STATUS "Building MAC_CHECK utility")
 
-elseif(DEFINED ROLE_LMB_TEST)
-    set(NODE_DIR "node_lmb_test")
-    set(NODE_SRCS "main.c")
-    set(NODE_REQUIRES "")
-    message(STATUS "Building LMB_TEST utility")
-
-elseif(DEFINED ROLE_SENSOR_TEST)
-    set(NODE_DIR "sensor_test")
-    set(NODE_SRCS "main.c")
-    set(NODE_REQUIRES "")
-    message(STATUS "Building SENSOR_TEST utility")
     
 else()
     # Default to gateway if no role specified

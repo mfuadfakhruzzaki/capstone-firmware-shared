@@ -1,144 +1,96 @@
-# Swiftlead Quick Reference - Windows PowerShell
+# Swiftlead Quick Start Guide
 
-## Build Commands
+## 🚀 Setup Pertama
 
-### Using Helper Script (Recommended)
+1. Install [PlatformIO](https://platformio.org/install) (VS Code extension atau CLI)
+2. Copy `include/wifi_config.h.template` → `include/wifi_config.h`
+3. Isi kredensial WiFi, MQTT broker, dan CA cert di `wifi_config.h`
 
-```powershell
-# Build
-.\build.ps1 -Node gateway -Action build
-.\build.ps1 -Node nest -Action build
-.\build.ps1 -Node pump -Action build
-.\build.ps1 -Node lmb -Action build
+## ⚡ Flash Semua Node (Cara Cepat)
 
-# Upload
-.\build.ps1 -Node gateway -Action upload -Port COM4
-.\build.ps1 -Node nest -Action upload -Port COM5
-
-# Monitor
-.\build.ps1 -Node gateway -Action monitor -Port COM4
-```
-
-### Using PlatformIO Core Directly
+Gunakan script `flash.ps1` — tinggal pilih node dan port:
 
 ```powershell
-$PIO = "$env:USERPROFILE\.platformio\penv\Scripts\platformio.exe"
+# Lihat port yang tersedia
+.\flash.ps1 list
 
-# Build
-& $PIO run -e gateway
-& $PIO run -e nest
+# Flash gateway (BUILD dari source + flash)
+.\flash.ps1 gateway COM4
 
-# Upload
-& $PIO run -e gateway -t upload --upload-port COM4
-& $PIO run -e nest -t upload --upload-port COM5
+# Flash node lain (langsung dari binary, tanpa build)
+.\flash.ps1 nest COM5
+.\flash.ps1 pump COM6
+.\flash.ps1 lmb COM7
 
-# Monitor
-& $PIO device monitor -p COM4 -b 115200
-
-# Clean
-& $PIO run -e gateway -t clean
+# Flash + buka serial monitor
+.\flash.ps1 gateway COM4 -mon
 ```
 
-## First Time Setup Checklist
+> **Note:** Hanya **gateway** yang di-build dari source code.
+> Node lain (nest, pump, lmb) langsung di-flash dari binary di `firmware_bins/`.
 
-1. ✅ Project structure created
-2. ⬜ Build gateway node
-3. ⬜ Upload gateway and note MAC address from serial monitor
-4. ⬜ Update `GW_MAC` in `src/node_nest/main.c`
-5. ⬜ Build and upload nest node
-6. ⬜ Build and upload pump node
-7. ⬜ Note pump MAC address from serial monitor
-8. ⬜ Update `PUMP_MAC` in `src/node_gateway/gateway_task.c`
-9. ⬜ Re-upload gateway node
-10. ⬜ Test system: Nest → Gateway → Pump
+## 🔧 Yang Perlu Kamu Edit
 
-## Common COM Port Commands
+Kamu hanya perlu fokus di **gateway**:
+
+```
+src/node_gateway/
+├── main.c           # Entry point gateway
+├── gateway_task.c   # Logic utama gateway
+└── gateway_task.h   # Header
+```
+
+## 📡 Setup MAC Address
+
+Setelah flash, catat MAC address dari serial monitor masing-masing ESP32:
+
+1. Flash gateway → catat MAC-nya
+2. Update `GW_MAC` di firmware nest (sudah di-hardcode di binary,
+   kalau perlu ganti kontak pemilik firmware)
+3. Flash pump → catat MAC-nya
+4. Update `PUMP_MAC` di `src/node_gateway/gateway_task.c`:
+   ```c
+   static const uint8_t PUMP_MAC[6] = { 0x24, 0x6F, 0x28, 0xDD, 0xEE, 0xFF };
+   ```
+5. Re-flash gateway: `.\flash.ps1 gateway COM4`
+
+## 🛠️ Manual PlatformIO Commands
+
+Kalau mau pakai PlatformIO langsung:
 
 ```powershell
-# List available COM ports
-Get-WmiObject Win32_SerialPort | Select-Object DeviceID, Description
+# Build gateway
+pio run -e gateway
 
-# Or using mode command
-mode
+# Upload gateway
+pio run -e gateway -t upload --upload-port COM4
 
-# Find Arduino/ESP32 devices
-Get-PnpDevice -Class Ports | Where-Object {$_.FriendlyName -like "*USB*"}
+# Serial monitor
+pio device monitor -p COM4 -b 115200
+
+# Clean build
+pio run -e gateway -t clean
 ```
 
-## MAC Address Configuration
+## 🔍 Troubleshooting
 
-### Gateway MAC (update in nest node)
+| Problem | Solusi |
+|---------|--------|
+| Port tidak terdeteksi | Install driver CH340/CP2102, coba kabel lain |
+| Upload gagal | Tekan tombol BOOT di ESP32 saat upload |
+| `pio` not found | Pakai full path: `~\.platformio\penv\Scripts\platformio.exe` |
+| Binary flash gagal | Pastikan `esptool` terinstall: `pip install esptool` |
 
-File: `src/node_nest/main.c`
-
-```c
-static const uint8_t GW_MAC[6] = { 0x4C, 0xC3, 0x82, 0xC4, 0xD2, 0x18 };
-```
-
-### Pump MAC (update in gateway node)
-
-File: `src/node_gateway/gateway_task.c`
-
-```c
-static const uint8_t PUMP_MAC[6] = { 0x24, 0x6F, 0x28, 0xDD, 0xEE, 0xFF };
-```
-
-## Hardware Pin Configuration
-
-### Nest Node
-
-- SHT31 SDA: GPIO21
-- SHT31 SCL: GPIO22
-- NH3 Sensor: GPIO34 (ADC)
-
-### Pump Node
-
-- Relay: GPIO2 (configurable in `src/node_pump/main.c`)
-
-## Troubleshooting
-
-### "The term 'pio' is not recognized"
-
-Use the full path or helper script:
-
-```powershell
-~\.platformio\penv\Scripts\platformio.exe
-# OR
-.\build.ps1
-```
-
-### Build the wrong node
-
-```powershell
-# Clean and rebuild
-.\build.ps1 -Node gateway -Action clean
-.\build.ps1 -Node gateway -Action build
-```
-
-### Can't find ESP32 port
-
-1. Install CH340/CP2102 USB driver
-2. Check Device Manager → Ports (COM & LPT)
-3. Try different USB cable
-4. Press ESP32 BOOT button while uploading
-
-## Project Files
+## 📁 Struktur Project
 
 ```
-📁 capstone/
-├── 📄 build.ps1              # Build helper script
-├── 📄 platformio.ini         # Build configuration
-├── 📁 components/            # Shared libraries
-│   ├── common_core/          # Protocol & control
-│   ├── common_net/           # ESP-NOW
-│   └── common_hal/           # Hardware drivers
-└── 📁 src/
-    ├── node_gateway/         # ⚙️ Gateway
-    ├── node_nest/            # 🌡️ Nest (sensors)
-    ├── node_pump/            # 💧 Pump (relay)
-    └── node_lmb/             # 🔊 LMB (audio)
+├── src/node_gateway/      ← ✏️ EDIT DI SINI
+├── components/            ← Header files (jangan diubah)
+├── firmware_bins/         ← Binary node lain (tinggal flash)
+│   ├── nest.bin
+│   ├── pump.bin
+│   ├── lmb.bin
+│   └── gateway.bin        ← Backup binary gateway
+├── flash.ps1              ← ⚡ Script flash helper
+└── platformio.ini         ← Build config
 ```
-
-## Support
-
-See full documentation in `spec.md`
