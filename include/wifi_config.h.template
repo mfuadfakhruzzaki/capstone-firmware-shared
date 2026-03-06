@@ -1,0 +1,46 @@
+#ifndef WIFI_CONFIG_H
+#define WIFI_CONFIG_H
+
+// ============================================================================
+// WiFi Configuration
+// Copy this file to wifi_config.h and fill in your credentials
+// DO NOT commit wifi_config.h to version control!
+// ============================================================================
+#define WIFI_SSID "YOUR_SSID"
+#define WIFI_PASS "YOUR_PASSWORD"
+
+// MQTT Broker Configuration (TLS on port 8883)
+#define MQTT_BROKER_URI "mqtts://YOUR_BROKER_IP:8883"
+
+// ============================================================================
+// ESP-NOW Security Keys (must match across all nodes)
+// ============================================================================
+#define ESPNOW_PMK { \
+    0x53, 0x77, 0x69, 0x66, 0x74, 0x4C, 0x65, 0x61, \
+    0x64, 0x4B, 0x65, 0x79, 0x32, 0x30, 0x32, 0x36  \
+}
+
+#define ESPNOW_LMK { \
+    0x4E, 0x6F, 0x64, 0x65, 0x4C, 0x4D, 0x4B, 0x53, \
+    0x65, 0x63, 0x75, 0x72, 0x65, 0x21, 0x30, 0x31  \
+}
+
+// ESP-NOW Channel (must match WiFi AP channel for gateway)
+#define ESPNOW_CHANNEL 11
+
+// Telemetry interval in ms
+#define TELEMETRY_INTERVAL_MS 60000
+
+// Gateway control loop interval in ms
+#define GW_CTRL_LOOP_MS 2000
+#define GW_HEARTBEAT_CYCLES 5
+
+// =============================================================================
+// CA Certificate - PASTE YOUR ca.crt PEM CONTENT HERE
+// =============================================================================
+static const char* MQTT_CA_CERT = \
+"-----BEGIN CERTIFICATE-----\n" \
+"PASTE_YOUR_CA_CERT_HERE\n" \
+"-----END CERTIFICATE-----\n";
+
+#endif // WIFI_CONFIG_H

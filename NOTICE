@@ -1,0 +1,19 @@
+PROPRIETARY SOFTWARE NOTICE
+===========================
+
+Copyright (c) 2026. All rights reserved.
+
+This software package contains proprietary code for the Swiftlead
+ESP-NOW Multi-Node System. This code is provided for integration
+purposes only.
+
+You may NOT:
+- Redistribute this code or any part of it
+- Reverse-engineer the compiled libraries
+- Use this code in commercial products without written permission
+- Share access credentials or security keys
+
+You MAY:
+- Build and flash the gateway firmware for development/testing
+- Modify the gateway source code for integration purposes
+- Reference the header files for API documentation
