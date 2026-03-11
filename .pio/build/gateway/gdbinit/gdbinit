@@ -1,0 +1,2 @@
+source /Users/muhammadfakhruzzaki/projects/firmware/capstone-firmware-shared/.pio/build/gateway/gdbinit/symbols
+source /Users/muhammadfakhruzzaki/projects/firmware/capstone-firmware-shared/.pio/build/gateway/gdbinit/connect

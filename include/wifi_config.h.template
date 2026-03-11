@@ -35,12 +35,27 @@
 #define GW_CTRL_LOOP_MS 2000
 #define GW_HEARTBEAT_CYCLES 5
 
+// ============================================================================
+// Robustness Configuration
+// ============================================================================
+#define ESPNOW_MAX_SEND_FAILURES                                               \
+  3 // Re-discover channel after N consecutive failures
+#define ESPNOW_CHANNEL_HOP_MAX 13 // Scan channels 1-13
+#define MQTT_BUFFER_SIZE 16       // Circular buffer entries when MQTT offline
+#define GW_NO_DATA_TIMEOUT_MS 300000 // 5 min no-data warning threshold
+#define ESPNOW_DISCOVERY_RETRIES 3   // Full scan attempts before reboot
+#define ESPNOW_HEARTBEAT_INTERVAL_MS                                           \
+  30000 // Ping interval for RX-only nodes (30s)
+#define ESPNOW_HEARTBEAT_FAIL_THRESHOLD 3 // Consecutive ping fails → re-scan
+
 // =============================================================================
 // CA Certificate - PASTE YOUR ca.crt PEM CONTENT HERE
+// Generate with: openssl s_client -connect 108.137.71.141:8883 -showcerts
+// WARNING: This certificate expires on 2027-02-08. Renew before that date!
 // =============================================================================
-static const char* MQTT_CA_CERT = \
-"-----BEGIN CERTIFICATE-----\n" \
-"PASTE_YOUR_CA_CERT_HERE\n" \
-"-----END CERTIFICATE-----\n";
+static const char *MQTT_CA_CERT =
+    "-----BEGIN CERTIFICATE-----\n" \
+    "PASTE_YOUR_CA_CERT_HERE\n" \
+    "-----END CERTIFICATE-----\n";
 
 #endif // WIFI_CONFIG_H

@@ -25,9 +25,13 @@ dengan sistem Swiftlead ESP-NOW Multi-Node.
 ## 🚀 Quick Start
 
 1. Copy `include/wifi_config.h.template` → `include/wifi_config.h`
-2. Isi kredensial WiFi, MQTT broker, dan CA cert di `wifi_config.h`
+2. Isi kredensial WiFi, MQTT broker, CA cert, dan atur parameter robustness (timeout dll) di `wifi_config.h` 
 3. Build gateway: `pio run -e gateway`
 4. Flash: `pio run -e gateway -t upload`
+
+## ⚠️ PENTING: Mencegah Error "Heap Memory" atau Crash
+- **JANGAN MENGHAPUS** file `sdkconfig.*` di folder ini!
+- Library precompiled (`libcommon_*.a`) dibangun menggunakan konfigurasi memory dan freeRTOS khusus dari file `sdkconfig` tersebut. Jika file ini dihapus, ESP-IDF akan membuat default `sdkconfig` baru yang *berbeda*, menyebabkan **memory corruption / heap error** saat runtime karena perbedaan alokasi struct di background.
 
 ## 📖 Dokumentasi
 
