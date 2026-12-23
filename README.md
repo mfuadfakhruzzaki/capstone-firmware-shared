@@ -25,9 +25,13 @@ dengan sistem Swiftlead ESP-NOW Multi-Node.
 ## 🚀 Quick Start
 
 1. Copy `include/wifi_config.h.template` → `include/wifi_config.h`
-2. Isi kredensial WiFi, MQTT broker, CA cert, dan atur parameter robustness (timeout dll) di `wifi_config.h` 
+2. Untuk kompilasi tanpa perangkat, gunakan placeholder template saja. Sebelum penggunaan nyata, provision Wi-Fi, URI MQTT TLS, CA, dan dua kunci ESP-NOW privat berbeda pada seluruh peer. Nilai nol menghentikan startup.
 3. Build gateway: `pio run -e gateway`
-4. Flash: `pio run -e gateway -t upload`
+4. Uji kontrak di host: `cc -std=c11 -Wall -Wextra -Werror -Icomponents/common_net tests/mqtt.c -o /tmp/gw-test && /tmp/gw-test`. Hasil berupa satu JSON telemetri sintetis, bukan komunikasi radio.
+
+Gunakan PlatformIO Core 6.2.0 (misalnya `python3 -m venv .venv` lalu `.venv/bin/pip install platformio==6.2.0` dan aktifkan venv). Hanya environment **gateway** yang memiliki source lengkap. Output build `.pio/build/gateway/firmware.bin` bukan binary distribusi. Jangan flash untuk pengujian software.
+
+Mode terhubung menonaktifkan kontrol RH lokal (`GW_LOCAL_PUMP_CONTROL=0`); periksa konfigurasi lama jika bermigrasi. Topik pompa dan audio dipakai bersama: gunakan satu lokasi per broker terisolasi. Lihat [kontrak](docs/MQTT_TOPICS.md). Jangan menganggap kunci bawaan lama atau binary distribusi aman; koordinasikan rotasi dan kompatibilitas dengan pemilik semua node.
 
 ## ⚠️ PENTING: Mencegah Error "Heap Memory" atau Crash
 - **JANGAN MENGHAPUS** file `sdkconfig.*` di folder ini!

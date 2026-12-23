@@ -1,6 +1,10 @@
 #ifndef MQTT_TOPICS_H
 #define MQTT_TOPICS_H
 
+#include <stdio.h>
+#include <stdint.h>
+#include <inttypes.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -15,6 +19,10 @@ extern "C" {
 // Topic prefixes
 #define MQTT_PREFIX "swiftlead"
 
+// Incoming commands are shared by every gateway on the same broker.
+#define MQTT_TOPIC_PUMP MQTT_PREFIX "/cmd/pump/set"
+#define MQTT_TOPIC_LMB MQTT_PREFIX "/cmd/lmb/set"
+
 // Topic templates
 #define MQTT_TOPIC_TELEMETRY    MQTT_PREFIX "/tel/%s"      // %s = esp32_uid (MAC)
 #define MQTT_TOPIC_CONTROL      MQTT_PREFIX "/cmd/%s"      // %s = esp32_uid (MAC)
@@ -27,7 +35,7 @@ extern "C" {
  * Usage: char topic[64]; MAKE_TELEMETRY_TOPIC(topic, mac_array);
  */
 #define MAKE_TELEMETRY_TOPIC(buf, mac) \
-    snprintf(buf, sizeof(buf), MQTT_TOPIC_TELEMETRY, \
+    snprintf(buf, sizeof(buf), MQTT_PREFIX "/tel/%02X:%02X:%02X:%02X:%02X:%02X", \
              mac[0], mac[1], mac[2], mac[3], mac[4], mac[5])
 
 /**
@@ -58,18 +66,19 @@ static inline int mqtt_build_telemetry_json(
     float temp, float rh, float nh3,
     int rssi, uint32_t timestamp, uint16_t seq)
 {
-    return snprintf(buf, buf_size,
+    int n = snprintf(buf, buf_size,
         "{"
         "\"esp32_uid\":\"%s\","
         "\"temp\":%.2f,"
         "\"rh\":%.2f,"
         "\"nh3\":%.2f,"
         "\"rssi\":%d,"
-        "\"timestamp\":%lu,"
+        "\"timestamp\":%" PRIu32 ","
         "\"seq\":%u"
         "}",
         esp32_uid, temp, rh, nh3, rssi, timestamp, seq
     );
+    return n < 0 || (size_t)n >= buf_size ? -1 : n;
 }
 
 /**
@@ -90,15 +99,16 @@ static inline int mqtt_build_control_json(
     uint8_t value,
     uint32_t timestamp)
 {
-    return snprintf(buf, buf_size,
+    int n = snprintf(buf, buf_size,
         "{"
         "\"esp32_uid\":\"%s\","
         "\"action\":\"%s\","
         "\"value\":%u,"
-        "\"timestamp\":%lu"
+        "\"timestamp\":%" PRIu32
         "}",
         esp32_uid, cmd, value, timestamp
     );
+    return n < 0 || (size_t)n >= buf_size ? -1 : n;
 }
 
 #ifdef __cplusplus
