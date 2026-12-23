@@ -15,15 +15,11 @@
 // ============================================================================
 // ESP-NOW Security Keys (must match across all nodes)
 // ============================================================================
-#define ESPNOW_PMK { \
-    0x53, 0x77, 0x69, 0x66, 0x74, 0x4C, 0x65, 0x61, \
-    0x64, 0x4B, 0x65, 0x79, 0x32, 0x30, 0x32, 0x36  \
-}
-
-#define ESPNOW_LMK { \
-    0x4E, 0x6F, 0x64, 0x65, 0x4C, 0x4D, 0x4B, 0x53, \
-    0x65, 0x63, 0x75, 0x72, 0x65, 0x21, 0x30, 0x31  \
-}
+// Compile-only placeholders. Provision two distinct private 16-byte keys on all peers.
+#define ESPNOW_PMK {0}
+#define ESPNOW_LMK {0}
+// Set to 1 ONLY for a standalone gateway with no backend pump controller.
+#define GW_LOCAL_PUMP_CONTROL 0
 
 // ESP-NOW Channel (must match WiFi AP channel for gateway)
 #define ESPNOW_CHANNEL 11
@@ -50,8 +46,7 @@
 
 // =============================================================================
 // CA Certificate - PASTE YOUR ca.crt PEM CONTENT HERE
-// Generate with: openssl s_client -connect 108.137.71.141:8883 -showcerts
-// WARNING: This certificate expires on 2027-02-08. Renew before that date!
+// Use the trusted CA supplied by your broker administrator.
 // =============================================================================
 static const char *MQTT_CA_CERT =
     "-----BEGIN CERTIFICATE-----\n" \

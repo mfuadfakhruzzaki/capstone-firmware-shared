@@ -1,3 +1,5 @@
+> Referensi desain historis, bukan instruksi build SDK. Hanya source gateway yang tersedia; ikuti [README SDK](../README.md) dan [kontrak aktual](MQTT_TOPICS.md). Kontrol lokal opsional, PMK/LMK privat wajib.
+
 # Swiftlead - Smart Poultry Farm Monitoring System
 
 ESP32-based IoT system for monitoring and controlling chicken coop environment using ESP-NOW wireless protocol.

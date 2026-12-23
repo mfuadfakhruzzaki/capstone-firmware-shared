@@ -25,22 +25,17 @@ Payload (JSON):
 }
 ```
 
-### Control Commands (for logging/audit)
+### Control Commands (backend → gateway)
 
-```
-Topic: swiftlead/cmd/{ESP32_MAC}
-Example: swiftlead/cmd/24:6F:28:AA:BB:CC
+`swiftlead/cmd/pump/set` → `{"action":"sprayer_set","value":1}` (0 off, 1 on).
+`swiftlead/cmd/lmb/set` → `audio_set_lmb`, `audio_set_nest` or `call_bird` in `action`.
+Shared topics are **not** per-MAC: isolate one site per broker. Publish is not proof of actuation.
+Telemetry uses °C, % RH, ppm NH3, RSSI (dBm), Unix seconds and sequence number.
 
-Payload (JSON):
-{
-  "esp32_uid": "24:6F:28:AA:BB:CC",
-  "cmd": "sprayer_set",
-  "value": 1,
-  "timestamp": 1234567890
-}
-```
 
 ## Database Provisioning
+
+> Historical SQL/Node.js examples only, not the Go server schema or deployment scripts.
 
 ### 1. Register New Node
 
@@ -114,7 +109,7 @@ const pool = new Pool({
   host: "localhost",
   database: "swiftlead",
   user: "postgres",
-  password: "your_password",
+  password: process.env.PG_PASSWORD,
 });
 
 // MQTT connection
@@ -209,37 +204,9 @@ async function handleTelemetry(message) {
 }
 
 async function handleControl(message) {
-  try {
-    const data = JSON.parse(message.toString());
-    const { esp32_uid, cmd, value, timestamp } = data;
-
-    // Update node state
-    if (cmd === "sprayer_set") {
-      await pool.query(
-        `
-        UPDATE node 
-        SET state_pump = $1
-        WHERE esp32_uid = $2
-      `,
-        [value === 1, esp32_uid]
-      );
-
-      console.log(`Pump control: ${esp32_uid} -> ${value ? "ON" : "OFF"}`);
-    } else if (cmd === "audio_set" || cmd === "call_bird") {
-      await pool.query(
-        `
-        UPDATE node 
-        SET state_audio = $1
-        WHERE esp32_uid = $2
-      `,
-        [value === 1, esp32_uid]
-      );
-
-      console.log(`Audio control: ${esp32_uid} -> ${value ? "PLAY" : "STOP"}`);
-    }
-  } catch (err) {
-    console.error("Error handling control:", err);
-  }
+  const { action, value } = JSON.parse(message.toString());
+  // Shared command does not identify a node or acknowledge a state change.
+  console.log({ action, value });
 }
 ```
 

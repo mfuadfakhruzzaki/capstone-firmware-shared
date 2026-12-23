@@ -25,20 +25,13 @@ Payload:
 }
 ```
 
-### 2. Control Commands (Gateway → MQTT, for audit/logging)
+### Control Commands (backend → gateway)
 
-```
-Topic: swiftlead/cmd/{MAC_ADDRESS}
-Example: swiftlead/cmd/24:6F:28:AA:BB:CC
+`swiftlead/cmd/pump/set` → `{"action":"sprayer_set","value":1}` (0 off, 1 on).
+`swiftlead/cmd/lmb/set` → `audio_set_lmb`, `audio_set_nest` or `call_bird` in `action`.
+Shared topics are **not** per-MAC: isolate one site per broker. Publish is not proof of actuation.
+Telemetry uses °C, % RH, ppm NH3, RSSI (dBm), Unix seconds and sequence number.
 
-Payload:
-{
-  "esp32_uid": "24:6F:28:AA:BB:CC",
-  "cmd": "sprayer_set",
-  "value": 1,
-  "timestamp": 1234567890
-}
-```
 
 ### 3. Alerts (Gateway → MQTT)
 
