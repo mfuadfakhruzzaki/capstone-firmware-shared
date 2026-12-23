@@ -24,8 +24,8 @@ dengan sistem Swiftlead ESP-NOW Multi-Node.
 
 ## 🚀 Quick Start
 
-1. Copy `include/wifi_config.h.template` → `include/wifi_config.h`
-2. Untuk kompilasi tanpa perangkat, gunakan placeholder template saja. Sebelum penggunaan nyata, provision Wi-Fi, URI MQTT TLS, CA, dan dua kunci ESP-NOW privat berbeda pada seluruh peer. Nilai nol menghentikan startup.
+1. Di checkout sementara yang bersih, jalankan `python3 -I tests/build_config.py` untuk membuat `include/wifi_config.h` sintetis. Skrip tidak menimpa konfigurasi yang ada.
+2. Jangan flash hasil simulasi. Menyalin template mentah akan menghilangkan jalur radio saat optimasi karena kunci nol. Sebelum penggunaan nyata, provision Wi-Fi, URI MQTT TLS, CA, dan dua kunci ESP-NOW privat berbeda pada seluruh peer. Nilai nol menghentikan startup.
 3. Build gateway: `pio run -e gateway`
 4. Uji kontrak di host: `cc -std=c11 -Wall -Wextra -Werror -Icomponents/common_net tests/mqtt.c -o /tmp/gw-test && /tmp/gw-test`. Hasil berupa satu JSON telemetri sintetis, bukan komunikasi radio.
 
