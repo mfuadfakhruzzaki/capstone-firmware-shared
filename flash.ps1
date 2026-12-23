@@ -2,12 +2,9 @@
 .SYNOPSIS
   Swiftlead Firmware Flash Helper
 .DESCRIPTION
-  Build & flash gateway dari source, atau flash node lain dari pre-built binary.
+  Gateway source only; archived peer images are not deployable.
 .EXAMPLE
   .\flash.ps1 gateway COM4        # Build + flash gateway
-  .\flash.ps1 nest COM5           # Flash nest dari binary
-  .\flash.ps1 pump COM6           # Flash pump dari binary
-  .\flash.ps1 lmb COM7            # Flash lmb dari binary
   .\flash.ps1 gateway COM4 -mon   # Build + flash + monitor
   .\flash.ps1 list                # List available COM ports
 #>
@@ -25,7 +22,6 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$BinDir   = Join-Path $PSScriptRoot "firmware_bins"
 $BaudRate = 115200
 
 # ── Helpers ──────────────────────────────────────────────────────────
@@ -41,22 +37,6 @@ function Find-Pio {
     }
     Write-Host "`n[ERROR] PlatformIO not found!" -ForegroundColor Red
     Write-Host "Install: pip install platformio" -ForegroundColor Yellow
-    exit 1
-}
-
-function Find-Esptool {
-    # esptool is bundled with PlatformIO
-    $esptool = Get-ChildItem "$env:USERPROFILE\.platformio\packages\tool-esptoolpy" -Filter "esptool*" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($esptool) { return $esptool.FullName }
-
-    # Try global install
-    $global = (Get-Command "esptool" -ErrorAction SilentlyContinue).Source
-    if ($global) { return $global }
-    $global = (Get-Command "esptool.py" -ErrorAction SilentlyContinue).Source
-    if ($global) { return $global }
-
-    Write-Host "`n[ERROR] esptool not found!" -ForegroundColor Red
-    Write-Host "Install: pip install esptool" -ForegroundColor Yellow
     exit 1
 }
 
@@ -84,9 +64,6 @@ if (-not $Node) {
   ║                                              ║
   ║  Nodes:                                      ║
   ║    gateway  - Build from source + flash      ║
-  ║    nest     - Flash pre-built binary         ║
-  ║    pump     - Flash pre-built binary         ║
-  ║    lmb      - Flash pre-built binary         ║
   ║    list     - Show available COM ports       ║
   ║                                              ║
   ║  Options:                                    ║
@@ -94,7 +71,6 @@ if (-not $Node) {
   ║                                              ║
   ║  Examples:                                   ║
   ║    .\flash.ps1 gateway COM4                  ║
-  ║    .\flash.ps1 nest COM5 -mon                ║
   ║    .\flash.ps1 list                          ║
   ║                                              ║
   ╚══════════════════════════════════════════════╝
@@ -107,6 +83,15 @@ if ($Node -eq "list") {
     exit 0
 }
 
+# Archived node images contain obsolete shared keys. Fail before touching a port.
+if ($Node -ne "gateway") {
+    throw "Archived node images are not deployable. See firmware_bins/README.md."
+}
+$configPath = Join-Path $PSScriptRoot "include/wifi_config.h"
+if (!(Test-Path $configPath) -or (Select-String -Path $configPath -Pattern 'SIMULATION-ONLY|YOUR_SSID|broker\.invalid|PASTE_YOUR_CA_CERT_HERE|ESPNOW_[PL]MK\s+\{0\}' -Quiet)) {
+    throw "A provisioned gateway configuration is required. Never upload a simulation build."
+}
+
 if (-not $Port) {
     Write-Host "`n[ERROR] Port required! Example: .\flash.ps1 $Node COM4" -ForegroundColor Red
     Write-Host "Run '.\flash.ps1 list' to see available ports.`n" -ForegroundColor Yellow
@@ -117,14 +102,14 @@ if (-not $Port) {
 if ($Node -eq "gateway") {
     $pio = Find-Pio
     Write-Host "`n[1/2] Building gateway from source..." -ForegroundColor Cyan
-    & $pio run -e gateway
+    & $pio run -d $PSScriptRoot -e gateway
     if ($LASTEXITCODE -ne 0) {
         Write-Host "[ERROR] Build failed!" -ForegroundColor Red
         exit 1
     }
 
     Write-Host "`n[2/2] Flashing gateway to $Port..." -ForegroundColor Cyan
-    & $pio run -e gateway -t upload --upload-port $Port
+    & $pio run -d $PSScriptRoot -e gateway -t upload --upload-port $Port
     if ($LASTEXITCODE -ne 0) {
         Write-Host "[ERROR] Flash failed!" -ForegroundColor Red
         exit 1
@@ -132,28 +117,6 @@ if ($Node -eq "gateway") {
 
     Write-Host "`n[OK] Gateway flashed successfully!" -ForegroundColor Green
 }
-# ── Other nodes: flash from pre-built binary ─────────────────────────
-else {
-    $binFile = Join-Path $BinDir "$Node.bin"
-    if (-not (Test-Path $binFile)) {
-        Write-Host "`n[ERROR] Binary not found: $binFile" -ForegroundColor Red
-        exit 1
-    }
-
-    $esptool = Find-Esptool
-    $fileSize = [math]::Round((Get-Item $binFile).Length / 1KB, 1)
-    Write-Host "`n[1/1] Flashing $Node ($($fileSize) KB) to $Port..." -ForegroundColor Cyan
-    Write-Host "      Binary: $binFile" -ForegroundColor Gray
-
-    & python $esptool --chip esp32 --port $Port --baud 921600 write_flash 0x10000 $binFile
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "[ERROR] Flash failed!" -ForegroundColor Red
-        exit 1
-    }
-
-    Write-Host "`n[OK] $Node flashed successfully!" -ForegroundColor Green
-}
-
 # ── Optional: open serial monitor ────────────────────────────────────
 if ($mon) {
     Write-Host "`n[MONITOR] Opening serial monitor on $Port @ $BaudRate baud..." -ForegroundColor Cyan

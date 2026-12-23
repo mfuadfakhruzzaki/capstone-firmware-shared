@@ -1,8 +1,18 @@
 #include "mqtt_topics.h"
+#include "../src/node_gateway/rh_window.h"
 #include <assert.h>
 #include <string.h>
 
 int main(void) {
+    rh_window_t window = {0};
+    float rh;
+    assert(!rh_take(&window, &rh));
+    rh_add(&window, 78.0f);
+    rh_add(&window, 82.0f);
+    assert(rh_take(&window, &rh) && rh == 78.0f);
+    rh_add(&window, 100.0f);
+    assert(rh_take(&window, &rh) && rh == 100.0f);
+    assert(!rh_take(&window, &rh));
     uint8_t mac[] = {2,0,0,0,0,1};
     char topic[64], uid[18], buf[256];
     FORMAT_MAC(uid, mac);

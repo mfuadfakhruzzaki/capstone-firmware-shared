@@ -1,4 +1,5 @@
 #include "gateway_task.h"
+#include "rh_window.h"
 #include "controller.h"
 #include "driver/gpio.h"
 #include "esp_log.h"
@@ -47,9 +48,16 @@ typedef struct {
 static QueueHandle_t rx_queue = NULL;
 
 // State
-static float rh_min_window = 100.0f;
+static rh_window_t rh_window;
 static uint16_t ctrl_seq = 0;
-static portMUX_TYPE rh_mux = portMUX_INITIALIZER_UNLOCKED;
+static portMUX_TYPE sequence_mux = portMUX_INITIALIZER_UNLOCKED;
+
+static uint16_t next_control_sequence(void) {
+  portENTER_CRITICAL(&sequence_mux);
+  uint16_t seq = ctrl_seq++;
+  portEXIT_CRITICAL(&sequence_mux);
+  return seq;
+}
 
 // Health tracking
 static uint32_t last_rx_tick = 0;
@@ -57,7 +65,7 @@ static uint32_t total_rx_count = 0;
 static uint32_t boot_tick = 0;
 
 // Forward declarations
-static void send_pump_command(bool state);
+static bool send_pump_command(bool state);
 static void send_audio_command(const uint8_t *target_mac, uint8_t command,
                                uint8_t value);
 static void process_rx_item(const gw_rx_item_t *item);
@@ -114,7 +122,8 @@ static void process_rx_item(const gw_rx_item_t *item) {
 
   if (!isfinite(m->temperature_celsius) || !isfinite(m->relative_humidity) ||
       !isfinite(m->nh3_concentration_ppm) || m->relative_humidity < 0 ||
-      m->relative_humidity > 100 || m->nh3_concentration_ppm < 0) return;
+      m->relative_humidity > 100 || m->nh3_concentration_ppm < 0 ||
+      m->temperature_celsius < -40 || m->temperature_celsius > 125) return;
 
   // Format MAC address
   char esp32_uid[18];
@@ -140,11 +149,7 @@ static void process_rx_item(const gw_rx_item_t *item) {
 
   // Update RH minimum (worst case) — skip invalid readings
   if (m->relative_humidity > 1.0f && m->temperature_celsius > -40.0f) {
-    portENTER_CRITICAL(&rh_mux);
-    if (m->relative_humidity < rh_min_window) {
-      rh_min_window = m->relative_humidity;
-    }
-    portEXIT_CRITICAL(&rh_mux);
+    rh_add(&rh_window, m->relative_humidity);
   } else {
     ESP_LOGW(TAG, "Ignoring invalid sensor data (T=%.2f RH=%.2f)",
              m->temperature_celsius, m->relative_humidity);
@@ -166,7 +171,7 @@ static void publish_health(void) {
            "HEALTH: uptime=%lus wifi_ch=%d mqtt_recon=%lu rx=%lu "
            "last_rx=%lus_ago rh_min=%.2f buf=%d",
            uptime_sec, mqtt_get_wifi_channel(), mqtt_get_reconnect_count(),
-           total_rx_count, last_rx_ago_sec, rh_min_window,
+           total_rx_count, last_rx_ago_sec, rh_window.has_sample ? rh_window.minimum : -1.0f,
            mqtt_get_buffer_count());
 }
 
@@ -177,6 +182,10 @@ static void on_mqtt_cmd(const char *topic, const char *action, int value) {
 
   // Commands on swiftlead/cmd/pump/set
   if (strcmp(topic, MQTT_TOPIC_PUMP) == 0) {
+#if GW_LOCAL_PUMP_CONTROL
+    ESP_LOGW(TAG, "Remote pump control disabled in standalone mode");
+    return;
+#endif
     if (strcmp(action, "sprayer_set") == 0) {
       if (value == 0 || value == 1) send_pump_command(value == 1);
     }
@@ -189,6 +198,7 @@ static void on_mqtt_cmd(const char *topic, const char *action, int value) {
   }
   // Commands on swiftlead/cmd/lmb/set
   else if (strcmp(topic, MQTT_TOPIC_LMB) == 0) {
+    if (value > 1) return;
     if (strcmp(action, "audio_set_lmb") == 0) {
       send_audio_command(LMB_MAC, SL_CMD_AUDIO_SET, (uint8_t)value);
     } else if (strcmp(action, "audio_set_nest") == 0) {
@@ -205,14 +215,14 @@ static void on_mqtt_cmd(const char *topic, const char *action, int value) {
 }
 
 // Send command to Pump via ESP-NOW
-static void send_pump_command(bool state) {
-  ESP_LOGI(TAG, "MANUAL CTRL SPRAYER -> %s", state ? "ON" : "OFF");
+static bool send_pump_command(bool state) {
+  ESP_LOGI(TAG, "CTRL SPRAYER -> %s", state ? "ON" : "OFF");
 
   // Build control message
   sl_ctrl_t ctrl = {0};
   ctrl.ver = SL_VER;
   ctrl.type = SL_MSG_CTRL;
-  ctrl.sequence_number = ctrl_seq++;
+  ctrl.sequence_number = next_control_sequence();
   ctrl.timestamp_ms = mqtt_get_timestamp();
   ctrl.target_node_id = 0; // 0 = broadcast to all pumps
   ctrl.command = SL_CMD_SPRAYER_SET;
@@ -227,6 +237,7 @@ static void send_pump_command(bool state) {
   } else {
     ESP_LOGI(TAG, "Command sent to Pump successfully");
   }
+  return ret == ESP_OK;
 }
 
 // Send audio command to Nest or LMB via ESP-NOW
@@ -242,7 +253,7 @@ static void send_audio_command(const uint8_t *target_mac, uint8_t command,
   sl_ctrl_t ctrl = {0};
   ctrl.ver = SL_VER;
   ctrl.type = SL_MSG_CTRL;
-  ctrl.sequence_number = ctrl_seq++;
+  ctrl.sequence_number = next_control_sequence();
   ctrl.timestamp_ms = mqtt_get_timestamp();
   ctrl.target_node_id = 0;
   ctrl.command = command;
@@ -394,31 +405,15 @@ static void gateway_task(void *arg) {
       }
     }
 
-#if GW_LOCAL_PUMP_CONTROL
-    // Standalone control must never override backend manual commands.
     float rh_snapshot;
-    portENTER_CRITICAL(&rh_mux);
-    rh_snapshot = rh_min_window;
-    portEXIT_CRITICAL(&rh_mux);
-
-    // Only make decision if we have valid telemetry data
-    if (rh_snapshot < 100.0f) {
-      // Make control decision based on RH_min
+    if (rh_take(&rh_window, &rh_snapshot)) {
+#if GW_LOCAL_PUMP_CONTROL
       bool should_be_on = ctl_decide_pump(rh_snapshot);
-
-      // Send control command if state changed
-      if (should_be_on != last_state) {
-        ESP_LOGI(TAG, "AUTO CTRL based on RH=%.2f", rh_snapshot);
-        send_pump_command(should_be_on);
+      if (should_be_on != last_state && send_pump_command(should_be_on)) {
         last_state = should_be_on;
-
-        // Reset RH window after control action
-        portENTER_CRITICAL(&rh_mux);
-        rh_min_window = 100.0f;
-        portEXIT_CRITICAL(&rh_mux);
       }
-    }
 #endif
+    }
   }
 }
 

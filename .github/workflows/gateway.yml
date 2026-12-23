@@ -12,7 +12,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install platformio==6.2.0
-      - run: cc -std=c11 -Wall -Wextra -Werror -Icomponents/common_net tests/mqtt.c -o /tmp/gw-test && /tmp/gw-test | python -m json.tool
+      - shell: bash
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Icomponents/common_net tests/mqtt.c -o /tmp/gw-test
+          /tmp/gw-test | python -m json.tool
       - name: Compile with disposable keys so the compiler retains the radio code
         run: |
           python -I tests/build_config.py
